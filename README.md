@@ -22,15 +22,49 @@ The tool was developed by Wageningen University & Research (WALABI) for NXTGEN H
 - **Invitation-only access.** Only invited email addresses can create an account. Administrators manage invitations, models and an overview of all assessments.
 - **Dutch and English** user interface.
 
-## How it fits together
+## How it works
 
-| Part | Technology |
+```mermaid
+flowchart LR
+  B["Browser<br/>(assessor or respondent)"] -->|HTTPS| P["Reverse proxy<br/>(optional, for HTTPS)"]
+  P --> A["DMA app container<br/>Node server, port 3000"]
+  B -->|"sign-in, own data<br/>(row-level security)"| S[("Supabase<br/>Postgres + Auth")]
+  A -->|"server functions<br/>(user token or service role key)"| S
+  A -->|"report text only<br/>(optional)"| L["AI provider<br/>OpenAI-compatible API"]
+```
+
+The app consists of two parts:
+
+- **The DMA app** (this repository, in one Docker container). It is a [TanStack Start](https://tanstack.com/start) application: a Node server that renders the pages (React) and runs *server functions*. The browser loads the pages from this server.
+- **Supabase** (outside the container). It holds the database (Postgres) and the user accounts (Supabase Auth). You use a project on [supabase.com](https://supabase.com) (the free tier is enough to start) or [your own Supabase installation](https://supabase.com/docs/guides/self-hosting).
+
+What happens where:
+
+| What | Where it runs |
 | --- | --- |
-| App (frontend and server) | [TanStack Start](https://tanstack.com/start) (React, Vite), running as a Node server in Docker |
-| Database and sign-in | [Supabase](https://supabase.com) (Postgres with row-level security, Supabase Auth) |
-| AI (optional) | Any OpenAI-compatible chat completions API, called only from the server |
+| Signing in, saving and loading your own assessments, creating self-assessment links | Browser → Supabase directly, with the signed-in user's token. Row-level security in the database makes sure every user only sees their own data. |
+| Invitations | Server functions in the app container, with the user's token; the database only accepts them from administrators. |
+| Admin overview of all assessments | A server function that checks the admin role and then uses the secret service role key, which never leaves the server. |
+| Self-assessment for respondents without an account | Server functions that only accept a valid, unguessable link token and use the service role key. Respondents never get direct database access. |
+| AI-written report text | A server function sends the assessment to the AI provider. The browser never talks to the provider and never sees the API key. |
+| Scoring, radar charts, PDF and Word reports | In the browser, from the assessment data. Nothing is sent elsewhere for this. |
 
-The Docker image contains only the app. The database and sign-in run in a Supabase project: the free tier of [supabase.com](https://supabase.com) is enough to start, or you can [self-host Supabase](https://supabase.com/docs/guides/self-hosting).
+### Project layout
+
+```
+Dockerfile, docker-compose.yml   how the image is built and run (see "The Docker setup")
+.env.example                     all settings, with explanation
+scripts/db-setup.sh              database setup: migrations + first administrator
+drizzle/migrations/              database schema, security policies and functions (SQL)
+src/
+  routes/                        pages: sign-in, dashboard, self-assessment link, password reset
+  components/                    React components (settings, access, admin overview, self-assessment)
+  lib/                           server functions (AI, access, admin, models, self-assessment) and helpers
+  legacy/                        the assessment workspace (app.jsx) and its logic
+    models/                      built-in assessment models (JSON)
+    level-status.js              scoring rule
+    report-*.js                  report: data, structure, PDF, Word, radar charts
+```
 
 ---
 
@@ -47,7 +81,7 @@ You need [Docker](https://docs.docker.com/get-docker/) with Docker Compose, and 
 ### 2. Configure
 
 ```sh
-git clone <this-repository-url> dma-tool
+git clone https://github.com/TeamWalabi/dma-tool.git
 cd dma-tool
 cp .env.example .env
 ```
@@ -107,6 +141,78 @@ The container restarts automatically after a reboot of the host (as long as Dock
 **Changed `.env`?** Changes to `SUPABASE_URL` or `SUPABASE_PUBLISHABLE_KEY` need a rebuild (`docker compose up -d --build`), because they are compiled into the browser code. For all other variables a restart is enough (`docker compose up -d`).
 
 **Running on a server.** Put a reverse proxy with HTTPS in front of the container (for example [Caddy](https://caddyserver.com), Traefik or nginx) and point it at `http://localhost:3000`. Then set the Supabase **Site URL** and **Redirect URLs** to your public `https://` address, otherwise confirmation and password-reset links point to the wrong place.
+
+## The Docker setup
+
+### The files
+
+| File | Role |
+| --- | --- |
+| [Dockerfile](Dockerfile) | Recipe for the app image: installs the dependencies, builds the app and packs the result into a small runtime image. |
+| [docker-compose.yml](docker-compose.yml) | Describes the two services, `dma` (the app) and `db-setup` (a one-off database job), and feeds them the values from `.env`. |
+| [.dockerignore](.dockerignore) | Keeps `.env`, `node_modules` and other local files out of the build, so no secrets end up in the image. |
+| [.env.example](.env.example) | Template for your own `.env` with all settings. |
+| [scripts/db-setup.sh](scripts/db-setup.sh) | The script that the `db-setup` service runs. |
+
+### How the image is built
+
+`docker compose up -d --build` (or `docker compose build`) builds the image `dma-tool:latest` from the Dockerfile in three stages:
+
+1. **Dependencies** (`oven/bun` image): installs exactly the package versions in `bun.lock`. The build fails if `package.json` and `bun.lock` disagree, so every build uses the same, tested versions.
+2. **Build** (`node:22` image): copies the source code and runs `vite build`. This compiles the browser code and the Node server into the folder `.output/`. The public `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` are passed in as build arguments, because the browser code needs them to talk to Supabase.
+3. **Runtime** (`node:22-slim` image): contains only `.output/`, no source code, no development tools and no `.env`. It runs `node .output/server/index.mjs` as the unprivileged `node` user on port 3000, with a health check that requests the sign-in page every 30 seconds.
+
+Settings therefore come in at two moments:
+
+| Moment | Variables | After a change |
+| --- | --- | --- |
+| Build time (compiled into the browser code; public) | `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` | rebuild: `docker compose up -d --build` |
+| Run time (environment of the container; may be secret) | `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `AI_API_KEY`, `AI_BASE_URL`, `AI_MODEL` | restart: `docker compose up -d` |
+
+Docker Compose reads `.env` automatically from the project folder; you never need to pass it yourself.
+
+### The services
+
+- **`dma`** is the app. Compose builds the image, publishes container port 3000 on host port `PORT` (default 3000) and restarts the container automatically, also after a reboot of the host.
+- **`db-setup`** only runs when you ask for it (`docker compose run --rm db-setup`). It starts a temporary `postgres:17-alpine` container that connects to `DATABASE_URL` with `psql` and:
+  1. applies every SQL file in `drizzle/migrations/` that has not been applied yet, in order, each in its own transaction. It keeps track in the table `dma_meta.applied_migrations`, so running it again only applies new files;
+  2. puts `ADMIN_EMAIL` on the invitation list, and gives that account the admin role once it exists.
+
+  `--rm` removes the temporary container afterwards.
+
+### Without Docker Compose
+
+The same with plain Docker commands:
+
+```sh
+# build (the public Supabase values go into the browser code)
+docker build -t dma-tool \
+  --build-arg SUPABASE_URL=https://your-project-ref.supabase.co \
+  --build-arg SUPABASE_PUBLISHABLE_KEY=sb_publishable_... .
+
+# run (the other settings are read from .env at start-up)
+docker run -d --name dma --restart unless-stopped \
+  --env-file .env -e PORT=3000 -p 3000:3000 dma-tool
+```
+
+`-e PORT=3000` keeps the app inside the container on port 3000, whatever `PORT` says in `.env`. Note that `docker run --env-file` does not remove quotes: write `KEY=value`, not `KEY="value"`.
+
+The image does not depend on a Docker host; to run it on another server, push it to a registry (`docker tag` and `docker push`) or build it there from this repository.
+
+## Troubleshooting
+
+| Problem | Cause and solution |
+| --- | --- |
+| `required variable SUPABASE_URL is missing a value` | There is no `.env`, or it lacks this value. Run `cp .env.example .env` in the project folder and fill it in. |
+| `db-setup` cannot connect, or times out | Use the **Session pooler** connection string from Supabase (the direct one needs IPv6). Special characters in the database password must be URL-encoded in `DATABASE_URL` (for example `@` as `%40`). |
+| After signing in: "Dit e-mailadres heeft geen toegang tot de DMA-tool" | The address is not on the invitation list. Set it as `ADMIN_EMAIL` and run `docker compose run --rm db-setup`, or let an administrator invite it. |
+| The confirmation or password-reset email does not arrive | Supabase's built-in mail service sends only a few emails per hour. Configure your own SMTP server in Supabase, or turn off email confirmation. |
+| Links in emails point to `localhost` or the wrong address | Set **Site URL** and **Redirect URLs** in Supabase (Authentication → URL Configuration) to the address users open. |
+| No admin screen after signing up as `ADMIN_EMAIL` | Run `docker compose run --rm db-setup` once more after creating the account, then sign out and in again. |
+| Respondents get an error when they open a self-assessment link, or the admin overview stays empty | `SUPABASE_SERVICE_ROLE_KEY` is missing or wrong in `.env`. Fix it and run `docker compose up -d`. |
+| "Generate report" fails | Check `AI_API_KEY`, `AI_BASE_URL` and `AI_MODEL`. The reason is in the logs: `docker compose logs dma`. |
+| `port is already allocated` | Another program uses that port. Choose another `PORT` in `.env` and run `docker compose up -d`. |
+| The app shows old Supabase settings after a change | `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` are built into the image: run `docker compose up -d --build`. |
 
 ## AI-written report text
 
