@@ -127,13 +127,15 @@ Built-in models live in [src/legacy/models/](src/legacy/models/) and are listed 
 | Model id | Name |
 | --- | --- |
 | `nxtgen_2026_11` | NXTGEN november 2026 (na review) |
-| `nxtgen_2026_12` | NXTGEN december 2026 |
+| `nxtgen_2026_12` | NXTGEN december 2026 (question set of 19 December 2026; default) |
 
 Administrators can import their own model as an Excel workbook in the app (**Admin → Assessment definitions**). The workbook has the sheets `Meta`, `Levels`, `Dimensions`, `Criteria` and `Bullets`; in `Bullets`, the `type` column holds `C` for a capability and `B` for a barrier. An imported model can be selected under **Settings**.
 
 ## Self-assessment statements
 
-The statements of the self-assessment (DMA light) are stored in the database table `public.self_assessment_statements`. A new installation starts with three example statements. Replace them with your own set in the Supabase **Table Editor** or **SQL Editor**; each statement has a position, a Dutch and English text, a code, a dimension and criterion, a type (`C` or `B`), and whether it is reverse-scored.
+The self-assessment (DMA light) has 36 statements: for each of the 18 criteria one capability and one barrier, which respondents rate on a 5-point scale (barriers are reverse scored). They are version 3.2 of 19 December 2026, aligned with the question set of the built-in model `nxtgen_2026_12`, in Dutch and English. The database setup loads them into the table `public.self_assessment_statements` (migration [0007](drizzle/migrations/0007_self_assessment_statements_v3_2.sql)).
+
+To use other statements, edit that table in the Supabase **Table Editor** or **SQL Editor**, or add a migration that updates statements by their `code`. Keep the codes stable: stored answers and the per-criterion scores depend on them.
 
 ## Reports
 
@@ -147,3 +149,13 @@ When the same organisation (matched on name) has an earlier assessment, the repo
 ## Contributing
 
 [AGENTS.md](AGENTS.md) lists the rules the code follows, for example that AI stays server-side, that private data stays per user, and how scoring and reports are kept consistent. Database changes go in a new numbered SQL file in `drizzle/migrations/`.
+
+## License and citation
+
+This work is licensed under the [Creative Commons Attribution 4.0 International License (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/); see [LICENSE](LICENSE). You may use, share and adapt it, also commercially, as long as you give appropriate credit, link to the license and indicate what you changed.
+
+Please credit it as:
+
+> Wageningen University & Research (2026). *DMA tool: Digital Maturity Assessment for agrifood organisations*, developed for NXTGEN Hightech Agrifood. https://github.com/TeamWalabi/dma-tool
+
+[CITATION.cff](CITATION.cff) has the same reference in a machine-readable form; GitHub shows it under "Cite this repository".

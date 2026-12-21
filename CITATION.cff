@@ -1,0 +1,19 @@
+cff-version: 1.2.0
+message: "If you use this software or its assessment model, please cite it as below."
+title: "DMA tool: Digital Maturity Assessment for agrifood organisations"
+abstract: >-
+  Web application and question set for assessing the digital maturity of
+  agrifood organisations, with a guided assessment, a self-assessment (DMA
+  light) and reports in PDF and Word. Developed for NXTGEN Hightech Agrifood.
+type: software
+authors:
+  - name: "Wageningen University & Research"
+license: CC-BY-4.0
+repository-code: "https://github.com/TeamWalabi/dma-tool"
+keywords:
+  - digital maturity
+  - maturity assessment
+  - agrifood
+  - digitalisation
+version: "2026.12"
+date-released: "2026-12-21"
