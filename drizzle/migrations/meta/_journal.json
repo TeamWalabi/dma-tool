@@ -1,0 +1,55 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1791209464137,
+      "tag": "0000_secure_dma_accounts_and_data",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1791273542699,
+      "tag": "0001_invitation_based_dma_access",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1791275102566,
+      "tag": "0002_restrict_legacy_and_technology_profile_access",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1794626476499,
+      "tag": "0003_migration",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1794627904953,
+      "tag": "0004_self_assessment_statement_details",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796194884670,
+      "tag": "0005_tighten_invitation_checks",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797604468996,
+      "tag": "0006_restrict_has_role_to_own_account",
+      "breakpoints": true
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+# Keep the build context small and free of secrets.
+.git
+node_modules
+.output
+.nitro
+.tanstack
+dist
+*.log
+.env
+.env.*
+!.env.example
+.DS_Store
+.vscode
+.idea
+# Working files (model workbooks, reports) are not part of the app.
+/*.xlsx
+/*.xls
+/*.docx
+/*.pdf
+/*.csv

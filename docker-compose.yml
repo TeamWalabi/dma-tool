@@ -1,0 +1,38 @@
+# DMA tool. Copy .env.example to .env, fill it in, then:
+#
+#   docker compose run --rm db-setup     # once: prepare the database
+#   docker compose up -d --build         # build and start the app
+#
+services:
+  dma:
+    build:
+      context: .
+      args:
+        SUPABASE_URL: ${SUPABASE_URL:?Set SUPABASE_URL in .env (copy .env.example)}
+        SUPABASE_PUBLISHABLE_KEY: ${SUPABASE_PUBLISHABLE_KEY:?Set SUPABASE_PUBLISHABLE_KEY in .env}
+    image: dma-tool:latest
+    environment:
+      SUPABASE_URL: ${SUPABASE_URL}
+      SUPABASE_PUBLISHABLE_KEY: ${SUPABASE_PUBLISHABLE_KEY}
+      SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY:-}
+      AI_API_KEY: ${AI_API_KEY:-}
+      AI_BASE_URL: ${AI_BASE_URL:-}
+      AI_MODEL: ${AI_MODEL:-}
+      # The container always listens on 3000; PORT in .env is the host port.
+      PORT: "3000"
+    ports:
+      - "${PORT:-3000}:3000"
+    restart: unless-stopped
+
+  # One-off: applies the database migrations and invites ADMIN_EMAIL.
+  # Run with: docker compose run --rm db-setup
+  db-setup:
+    image: postgres:17-alpine
+    profiles: ["setup"]
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+    volumes:
+      - ./drizzle/migrations:/migrations:ro
+      - ./scripts/db-setup.sh:/db-setup.sh:ro
+    entrypoint: ["sh", "/db-setup.sh"]
