@@ -233,7 +233,7 @@ Built-in models live in [src/legacy/models/](src/legacy/models/) and are listed 
 | Model id | Name |
 | --- | --- |
 | `nxtgen_2026_11` | NXTGEN november 2026 (na review) |
-| `nxtgen_2026_12` | NXTGEN december 2026 (question set of 19 December 2026; default) |
+| `nxtgen_2026_12` | NXTGEN december 2026 (question set of 23 December 2026; default) |
 
 Administrators can import their own model as an Excel workbook in the app (**Admin → Assessment definitions**). The workbook has the sheets `Meta`, `Levels`, `Dimensions`, `Criteria` and `Bullets`; in `Bullets`, the `type` column holds `C` for a capability and `B` for a barrier. An imported model can be selected under **Settings**.
 
